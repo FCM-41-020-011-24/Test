@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Apex Villa — VR Experience</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/aframe-extras@6.1.1/dist/aframe-extras.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <style>
+    body { margin:0; overflow:hidden; background:#000; }
+
+    #floor-nav {
+      position:fixed; top:24px; left:50%; transform:translateX(-50%);
+      z-index:999; display:flex; gap:6px; pointer-events:all;
+    }
+    .floor-btn {
+      background:rgba(8,11,15,0.82);
+      border:1px solid rgba(201,168,76,0.35);
+      color:rgba(201,168,76,0.80);
+      font-family:'Montserrat',sans-serif;
+      font-size:9px; font-weight:600;
+      letter-spacing:0.25em; text-transform:uppercase;
+      padding:10px 18px; cursor:pointer;
+      backdrop-filter:blur(10px);
+      transition:all 0.2s ease; outline:none;
+    }
+    .floor-btn:hover, .floor-btn.active {
+      background:rgba(201,168,76,0.14);
+      border-color:rgba(201,168,76,0.9);
+      color:#e8c96d;
+      box-shadow:0 0 14px rgba(201,168,76,0.18);
+    }
+    #back-btn {
+      position:fixed; top:24px; left:28px; z-index:999;
+      background:rgba(8,11,15,0.80); border:1px solid rgba(201,168,76,0.3);
+      color:rgba(201,168,76,0.85); font-family:'Montserrat',sans-serif;
+      font-size:9px; font-weight:600; letter-spacing:0.25em; text-transform:uppercase;
+      padding:10px 20px; cursor:pointer; backdrop-filter:blur(10px);
+      text-decoration:none; transition:all 0.2s;
+    }
+    #back-btn:hover { border-color:rgba(201,168,76,0.8); color:#e8c96d; }
+    #room-label {
+      position:fixed; top:24px; right:28px; z-index:999;
+      background:rgba(8,11,15,0.80); border:1px solid rgba(201,168,76,0.3);
+      color:rgba(201,168,76,0.85); font-family:'Montserrat',sans-serif;
+      font-size:9px; font-weight:600; letter-spacing:0.25em; text-transform:uppercase;
+      padding:10px 20px; backdrop-filter:blur(10px); transition:opacity 0.4s;
+    }
+    #hud {
+      position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+      z-index:999; display:flex; gap:20px; pointer-events:none;
+    }
+    .hud-pill {
+      background:rgba(8,11,15,0.75); border:1px solid rgba(201,168,76,0.25);
+      color:rgba(201,168,76,0.7); font-family:'Montserrat',sans-serif;
+      font-size:9px; letter-spacing:0.3em; text-transform:uppercase;
+      padding:7px 16px; backdrop-filter:blur(8px);
+    }
+  </style>
+</head>
+<body>
+
+  <a href="index.html" id="back-btn">← Back</a>
+
+  <div id="floor-nav">
+    <button class="floor-btn active" id="btn-ground" onclick="goToFloor('ground')">Ground</button>
+    <button class="floor-btn"        id="btn-floor1" onclick="goToFloor('floor1')">Floor 1</button>
+    <button class="floor-btn"        id="btn-floor2" onclick="goToFloor('floor2')">Floor 2</button>
+    <button class="floor-btn"        id="btn-garage" onclick="goToFloor('garage')">Garage</button>
+  </div>
+
+  <div id="room-label">Ground Floor</div>
+
+  <div id="hud">
+    <div class="hud-pill">WASD — Move</div>
+    <div class="hud-pill">Mouse — Look</div>
+    <div class="hud-pill">Click — Lock</div>
+  </div>
+
+  <a-scene
+    fog="type:linear; color:#0a0e14; near:40; far:120"
+    renderer="antialias:true; colorManagement:true; physicallyCorrectLights:true"
+    shadow="type:pcfsoft"
+    vr-mode-ui="enabled:true">
+
+    <!-- ═══ ASSETS ═══ -->
+    <a-assets timeout="60000">
+      <img id="tex-concrete" src="assets/textures/concrete.jpg" crossorigin="anonymous"/>
+      <img id="tex-marble"   src="assets/textures/marble.jpg"   crossorigin="anonymous"/>
+      <img id="tex-wood"     src="assets/textures/wood.jpg"     crossorigin="anonymous"/>
+      <img id="tex-grass"    src="assets/textures/grass.jpg"    crossorigin="anonymous"/>
+      <img id="tex-tiles"    src="assets/textures/tiles.jpg"    crossorigin="anonymous"/>
+      <img id="tex-roof"     src="assets/textures/roof.jpg"     crossorigin="anonymous"/>
+      <a-asset-item id="model-palm" src="assets/models/Pine_trees.glb"></a-asset-item>
+      <a-asset-item id="model-tree" src="assets/models/trees.glb"></a-asset-item>
+      <a-asset-item id="model-pet"  src="assets/models/dog.glb"></a-asset-item>
+      <a-asset-item id="model-couch" src="assets/models/Couch.glb"></a-asset-item>
+      <a-asset-item id="model-plant" src="assets/models/potted.glb"></a-asset-item>
+      <a-asset-item id="model-flower" src="assets/models/flowers.glb"></a-asset-item>
+    </a-assets>
+
+    <!-- ═══ PLAYER ═══ -->
+    <a-entity id="player" position="0 1.6 28">
+      <a-camera
+        look-controls="pointerLockEnabled:true; reverseMouseDrag:false"
+        wasd-controls="enabled:true; acceleration:30"
+        fov="75">
+        <a-ring color="#c9a84c" radius-inner="0.003" radius-outer="0.006"
+                position="0 0 -0.5" opacity="0.6"></a-ring>
+      </a-camera>
+    </a-entity>
+
+    <!-- ═══ LIGHTING ═══ -->
+    <a-light type="ambient" color="#2a3a4a" intensity="1.2"></a-light>
+    <a-light type="directional" color="#b8cce8" intensity="1.2"
+             position="-10 20 -10" cast-shadow="true"
+             shadow-camera-left="-40" shadow-camera-right="40"
+             shadow-camera-top="40" shadow-camera-bottom="-40"></a-light>
+
+    <!-- Ground floor fill -->
+    <a-light type="point" color="#f5c87a" intensity="3.0" position="0 3.5 0"   distance="30"></a-light>
+    <a-light type="point" color="#f5c87a" intensity="2.5" position="-7 3.5 0"  distance="25"></a-light>
+    <a-light type="point" color="#f5c87a" intensity="2.5" position="7 3.5 0"   distance="25"></a-light>
+    <!-- First floor fill -->
+    <a-light type="point" color="#f5e8c0" intensity="2.5" position="-3 9.5 -2"  distance="25"></a-light>
+    <a-light type="point" color="#f5e8c0" intensity="2.0" position="3 9.5 -2"   distance="20"></a-light>
+    <!-- Second floor fill -->
+    <a-light type="point" color="#f0dfc0" intensity="2.5" position="0 14 -2"   distance="25"></a-light>
+    <!-- Pool glow -->
+    <a-light type="point" color="#00aaff" intensity="1.5" position="0 0.5 14"  distance="14"></a-light>
+    <!-- Garage -->
+    <a-light type="point" color="#fff5e0" intensity="2.0" position="14 3 3"    distance="12"></a-light>
+
+    <!-- ═══ SKY + STARS ═══ -->
+    <a-sky color="#0a0e1a"></a-sky>
+    <a-sphere color="#fff" radius="0.08" position="20 25 -40"  emissive="#fff" emissive-intensity="1"></a-sphere>
+    <a-sphere color="#fff" radius="0.06" position="-30 30 -50" emissive="#fff" emissive-intensity="1"></a-sphere>
+    <a-sphere color="#fff" radius="0.07" position="10 28 -45"  emissive="#fff" emissive-intensity="1"></a-sphere>
+    <a-sphere color="#fff" radius="0.05" position="-15 22 -38" emissive="#fff" emissive-intensity="1"></a-sphere>
+    <a-sphere color="#fff" radius="0.09" position="35 26 -42"  emissive="#fff" emissive-intensity="1"></a-sphere>
+    <a-sphere color="#fff" radius="0.06" position="-25 35 -48" emissive="#fff" emissive-intensity="1"></a-sphere>
+    <a-sphere color="#fff" radius="0.07" position="5 32 -55"   emissive="#fff" emissive-intensity="1"></a-sphere>
+    <a-sphere color="#fff" radius="0.08" position="28 24 -36"  emissive="#fff" emissive-intensity="1"></a-sphere>
+
+    <!-- ═══ GROUND ═══ -->
+    <a-plane src="#tex-grass" width="120" height="120" rotation="-90 0 0"
+             position="0 0 0" repeat="18 18" shadow="receive:true"></a-plane>
+    <a-plane src="#tex-tiles" width="36" height="30" rotation="-90 0 0"
+             position="0 0.01 0" repeat="9 8" shadow="receive:true"></a-plane>
+
+    <!-- ═══════════════════════════════════════
+         GROUND FLOOR SHELL
+         Footprint: 20W x 12D centred at 0,0,0
+         Ceiling: y=4m
+    ═══════════════════════════════════════ -->
+    <a-entity id="gf-shell">
+      <!-- Back wall -->
+      <a-box src="#tex-concrete" width="20" height="4" depth="0.3"
+             position="0 2 -6" roughness="0.9" shadow="cast:true;receive:true"></a-box>
+      <!-- Left wall -->
+      <a-box src="#tex-concrete" width="0.3" height="4" depth="12"
+             position="-10 2 0" roughness="0.9" shadow="cast:true;receive:true"></a-box>
+      <!-- Right wall (gap for garage connection) -->
+      <a-box src="#tex-concrete" width="0.3" height="4" depth="6"
+             position="10 2 -3" roughness="0.9" shadow="cast:true;receive:true"></a-box>
+      <a-box src="#tex-concrete" width="0.3" height="4" depth="3"
+             position="10 2 4.5" roughness="0.9" shadow="cast:true;receive:true"></a-box>
+      <!-- Front glass (left) -->
+      <a-box color="#88bbdd" opacity="0.22" width="8" height="4" depth="0.15"
+             position="-4 2 6" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <!-- Front glass (right) -->
+      <a-box color="#88bbdd" opacity="0.22" width="7" height="4" depth="0.15"
+             position="6.5 2 6" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <!-- Steel frames -->
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="-8 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="-5.5 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="-3 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="0 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="3 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="5 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="8 2 6"></a-box>
+      <a-box color="#111" width="20" height="0.1" depth="0.2" position="0 2 6"></a-box>
+      <!-- Ceiling slab GF -->
+      <a-box src="#tex-concrete" width="20" height="0.3" depth="12"
+             position="0 4.15 0" roughness="0.9" shadow="cast:true;receive:true"></a-box>
+      <!-- Interior floor GF -->
+      <a-plane src="#tex-tiles" width="19.4" height="11.4" rotation="-90 0 0"
+               position="0 0.03 0" repeat="6 4" roughness="0.4"></a-plane>
+      <!-- Recessed ceiling lights GF -->
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="-6 3.9 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="0 3.9 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="6 3.9 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="-6 3.9 2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="0 3.9 2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="6 3.9 2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         LIVING ROOM (GF left: centre x=-5, z=0)
+    ═══════════════════════════════════════ -->
+    <a-entity id="living-room" position="-5 0 0">
+      <!-- Wood accent wall -->
+      <a-box src="#tex-wood" width="8" height="4" depth="0.1"
+             position="0 2 -5.85" repeat="3 1" roughness="0.6"></a-box>
+      <!-- TV cabinet -->
+      <a-box src="#tex-wood" width="3.5" height="0.5" depth="0.5"
+             position="0 0.35 -5.5" roughness="0.5" shadow="cast:true"></a-box>
+      <a-box color="#0a0a0a" width="3" height="1.7" depth="0.08"
+             position="0 1.85 -5.55" metalness="0.8" roughness="0.2"></a-box>
+      <a-box color="#1a3a6a" width="2.85" height="1.55" depth="0.07"
+             position="0 1.85 -5.5" emissive="#1a3a6a" emissive-intensity="0.4"></a-box>
+      <a-light type="point" color="#2244aa" intensity="0.4" position="0 1.85 -5" distance="5"></a-light>
+      <!-- L sofa -->
+      <a-box color="#4a4a4a" width="4" height="0.5" depth="1.2" position="0 0.35 1.5" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box color="#3d3d3d" width="4" height="0.7" depth="0.2" position="0 0.85 2.05" roughness="0.9"></a-box>
+      <a-box color="#3d3d3d" width="0.2" height="0.6" depth="1.2" position="-2 0.7 1.5" roughness="0.9"></a-box>
+      <a-box color="#3d3d3d" width="0.2" height="0.6" depth="1.2" position="2 0.7 1.5" roughness="0.9"></a-box>
+      <a-box color="#555" width="1.1" height="0.18" depth="0.9" position="-1.1 0.62 1.5"></a-box>
+      <a-box color="#505050" width="1.1" height="0.18" depth="0.9" position="0 0.62 1.5"></a-box>
+      <a-box color="#555" width="1.1" height="0.18" depth="0.9" position="1.1 0.62 1.5"></a-box>
+      <!-- L section -->
+      <a-box color="#4a4a4a" width="1.2" height="0.5" depth="2.5" position="2.6 0.35 -0.15" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box color="#3d3d3d" width="0.2" height="0.6" depth="2.5" position="3.2 0.7 -0.15"></a-box>
+      <a-box color="#3d3d3d" width="1.2" height="0.6" depth="0.2" position="2.6 0.7 -1.35"></a-box>
+      <!-- Throw pillows -->
+      <a-box color="#8b6f47" width="0.4" height="0.35" depth="0.08" position="-1.6 0.8 1.95" rotation="0 0 15"></a-box>
+      <a-box color="#6b8b6f" width="0.4" height="0.35" depth="0.08" position="1.5 0.8 1.95" rotation="0 0 -10"></a-box>
+      <!-- Coffee table -->
+      <a-box color="#88bbdd" opacity="0.4" width="1.8" height="0.06" depth="1.0"
+             position="0 0.52 0.2" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <a-box color="#c9a84c" width="1.8" height="0.04" depth="1.0" position="0 0.49 0.2" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.06" height="0.48" depth="0.06" position="-0.8 0.24 -0.2" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.06" height="0.48" depth="0.06" position="0.8 0.24 -0.2" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.06" height="0.48" depth="0.06" position="-0.8 0.24 0.6" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.06" height="0.48" depth="0.06" position="0.8 0.24 0.6" metalness="0.8"></a-box>
+      <!-- Area rug -->
+      <a-plane color="#3d2b1f" width="5" height="4" rotation="-90 0 0" position="0 0.03 -0.5"></a-plane>
+      <a-plane color="#6b4c3b" width="4.6" height="3.6" rotation="-90 0 0" position="0 0.035 -0.5"></a-plane>
+      <!-- Pendant light -->
+      <a-cylinder color="#222" radius="0.02" height="1.2" position="0 3.4 -1"></a-cylinder>
+      <a-cone color="#c9a84c" radius-bottom="0.35" radius-top="0.15" height="0.4"
+              position="0 2.75 -1" metalness="0.7" emissive="#c9a84c" emissive-intensity="0.3"></a-cone>
+      <a-light type="point" color="#ffebb0" intensity="1.2" position="0 2.75 -1" distance="8"></a-light>
+      <!-- Floor lamp -->
+      <a-cylinder color="#888" radius="0.04" height="1.8" position="-3.2 0.9 2.5" metalness="0.7"></a-cylinder>
+      <a-cone color="#e8dcc8" radius-bottom="0.25" radius-top="0.1" height="0.35"
+              position="-3.2 1.85 2.5" emissive="#e8dcc8" emissive-intensity="0.3"></a-cone>
+      <a-light type="point" color="#ffe8c0" intensity="0.6" position="-3.2 1.8 2.5" distance="5"></a-light>
+      <!-- Indoor plant -->
+      <a-cylinder color="#2d1a0a" radius="0.22" height="0.55" position="3.5 0.275 -4.5" roughness="1"></a-cylinder>
+      <a-sphere color="#1a4a1a" radius="0.55" position="3.5 1.05 -4.5" roughness="1"
+        animation="property:scale; from:1 1 1; to:1.02 1.04 1.02; dur:3000; dir:alternate; loop:true; easing:easeInOutSine">
+      </a-sphere>
+      <!-- Wall art -->
+      <a-box color="#1a1a1a" width="1.2" height="0.9" depth="0.05" position="-2.5 2.8 -5.8"></a-box>
+      <a-box color="#8b6f47" width="1.0" height="0.7" depth="0.04" position="-2.5 2.8 -5.77"></a-box>
+      <a-box color="#1a1a1a" width="0.8" height="1.1" depth="0.05" position="-1 2.8 -5.8"></a-box>
+      <a-box color="#2f4f6f" width="0.6" height="0.9" depth="0.04" position="-1 2.8 -5.77"></a-box>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         KITCHEN (GF right: centre x=+5, z=-2)
+    ═══════════════════════════════════════ -->
+    <a-entity id="kitchen" position="5 0 -2">
+      <a-box color="#e8e4dc" width="8" height="4" depth="0.1"
+             position="0 2 -3.85" roughness="0.8" shadow="cast:true"></a-box>
+      <!-- Island -->
+      <a-box color="#1a1a1a" width="3" height="0.95" depth="1.2"
+             position="0 0.475 0.5" roughness="0.3" metalness="0.4" shadow="cast:true"></a-box>
+      <a-box src="#tex-marble" width="3.1" height="0.08" depth="1.3"
+             position="0 0.96 0.5" roughness="0.2" metalness="0.1"></a-box>
+      <a-box src="#tex-marble" width="3.1" height="0.06" depth="0.5"
+             position="0 0.96 1.9" roughness="0.2" metalness="0.1"></a-box>
+      <!-- Island pendants -->
+      <a-cylinder color="#111" radius="0.015" height="1.5" position="-0.9 3.25 0.5"></a-cylinder>
+      <a-sphere color="#fff5c0" radius="0.1" position="-0.9 2.45 0.5" emissive="#fff5c0" emissive-intensity="1"></a-sphere>
+      <a-light type="point" color="#fff0c0" intensity="0.8" position="-0.9 2.4 0.5" distance="5"></a-light>
+      <a-cylinder color="#111" radius="0.015" height="1.5" position="0 3.25 0.5"></a-cylinder>
+      <a-sphere color="#fff5c0" radius="0.1" position="0 2.45 0.5" emissive="#fff5c0" emissive-intensity="1"></a-sphere>
+      <a-light type="point" color="#fff0c0" intensity="0.8" position="0 2.4 0.5" distance="5"></a-light>
+      <a-cylinder color="#111" radius="0.015" height="1.5" position="0.9 3.25 0.5"></a-cylinder>
+      <a-sphere color="#fff5c0" radius="0.1" position="0.9 2.45 0.5" emissive="#fff5c0" emissive-intensity="1"></a-sphere>
+      <a-light type="point" color="#fff0c0" intensity="0.8" position="0.9 2.4 0.5" distance="5"></a-light>
+      <!-- Bar stools -->
+      <a-cylinder color="#111" radius="0.18" height="0.05" position="-0.9 0.75 2.1" metalness="0.5"></a-cylinder>
+      <a-cylinder color="#333" radius="0.03" height="0.75" position="-0.9 0.375 2.1" metalness="0.6"></a-cylinder>
+      <a-cylinder color="#111" radius="0.18" height="0.05" position="0 0.75 2.1" metalness="0.5"></a-cylinder>
+      <a-cylinder color="#333" radius="0.03" height="0.75" position="0 0.375 2.1" metalness="0.6"></a-cylinder>
+      <a-cylinder color="#111" radius="0.18" height="0.05" position="0.9 0.75 2.1" metalness="0.5"></a-cylinder>
+      <a-cylinder color="#333" radius="0.03" height="0.75" position="0.9 0.375 2.1" metalness="0.6"></a-cylinder>
+      <!-- Wall cabinets -->
+      <a-box color="#f0ece4" width="7" height="0.9" depth="0.4" position="0 3.35 -3.65" roughness="0.5"></a-box>
+      <!-- Base cabinets -->
+      <a-box color="#f0ece4" width="7" height="0.95" depth="0.65" position="0 0.475 -3.57" roughness="0.5" shadow="cast:true"></a-box>
+      <a-box src="#tex-marble" width="7.1" height="0.07" depth="0.7" position="0 0.965 -3.55" roughness="0.1"></a-box>
+      <!-- Handles -->
+      <a-box color="#c9a84c" width="0.3" height="0.02" depth="0.04" position="-2.5 0.6 -3.22" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.3" height="0.02" depth="0.04" position="-0.83 0.6 -3.22" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.3" height="0.02" depth="0.04" position="0.83 0.6 -3.22" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.3" height="0.02" depth="0.04" position="2.5 0.6 -3.22" metalness="0.8"></a-box>
+      <!-- Sink -->
+      <a-box color="#c0c0c0" width="0.9" height="0.06" depth="0.55" position="1.8 0.97 -3.55" metalness="0.8" roughness="0.2"></a-box>
+      <a-box color="#aaa" width="0.75" height="0.18" depth="0.4" position="1.8 0.88 -3.55" metalness="0.7"></a-box>
+      <a-cylinder color="#c9a84c" radius="0.025" height="0.3" position="1.8 1.12 -3.7" metalness="0.8"></a-cylinder>
+      <!-- Stove -->
+      <a-box color="#222" width="0.85" height="0.04" depth="0.7" position="-1.5 0.99 -3.52" metalness="0.6" roughness="0.2"></a-box>
+      <a-ring color="#444" radius-inner="0.06" radius-outer="0.1" position="-1.8 1.02 -3.35" rotation="-90 0 0"></a-ring>
+      <a-ring color="#444" radius-inner="0.06" radius-outer="0.1" position="-1.2 1.02 -3.35" rotation="-90 0 0"></a-ring>
+      <a-ring color="#444" radius-inner="0.06" radius-outer="0.1" position="-1.8 1.02 -3.65" rotation="-90 0 0"></a-ring>
+      <a-ring color="#444" radius-inner="0.06" radius-outer="0.1" position="-1.2 1.02 -3.65" rotation="-90 0 0"></a-ring>
+      <!-- Fridge -->
+      <a-box color="#e0ddd8" width="0.9" height="2.2" depth="0.75" position="3.4 1.1 -3.3" roughness="0.3" metalness="0.3" shadow="cast:true"></a-box>
+      <a-box color="#c9a84c" width="0.04" height="0.6" depth="0.04" position="3.85 1.8 -3.05" metalness="0.8"></a-box>
+      <!-- Dining table -->
+      <a-box src="#tex-wood" width="2.4" height="0.08" depth="1.1" position="0 0.82 3" roughness="0.4" shadow="cast:true"></a-box>
+      <a-box color="#3a2a10" width="0.08" height="0.82" depth="0.08" position="-1.1 0.41 2.5"></a-box>
+      <a-box color="#3a2a10" width="0.08" height="0.82" depth="0.08" position="1.1 0.41 2.5"></a-box>
+      <a-box color="#3a2a10" width="0.08" height="0.82" depth="0.08" position="-1.1 0.41 3.5"></a-box>
+      <a-box color="#3a2a10" width="0.08" height="0.82" depth="0.08" position="1.1 0.41 3.5"></a-box>
+      <!-- Chairs -->
+      <a-box color="#2a2a2a" width="0.5" height="0.05" depth="0.5" position="-0.6 0.48 4.1"></a-box>
+      <a-box color="#2a2a2a" width="0.5" height="0.55" depth="0.06" position="-0.6 0.77 4.32"></a-box>
+      <a-box color="#2a2a2a" width="0.5" height="0.05" depth="0.5" position="0.6 0.48 4.1"></a-box>
+      <a-box color="#2a2a2a" width="0.5" height="0.55" depth="0.06" position="0.6 0.77 4.32"></a-box>
+      <a-box color="#2a2a2a" width="0.5" height="0.05" depth="0.5" position="-0.6 0.48 1.9"></a-box>
+      <a-box color="#2a2a2a" width="0.5" height="0.55" depth="0.06" position="-0.6 0.77 1.68"></a-box>
+      <a-box color="#2a2a2a" width="0.5" height="0.05" depth="0.5" position="0.6 0.48 1.9"></a-box>
+      <a-box color="#2a2a2a" width="0.5" height="0.55" depth="0.06" position="0.6 0.77 1.68"></a-box>
+      <a-light type="point" color="#fff8e8" intensity="1.0" position="0 3.5 -1" distance="10"></a-light>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         STAIRCASE GF→F1 (inside, centre back)
+    ═══════════════════════════════════════ -->
+    <a-entity id="stairs-gf-f1" position="0 0 -1">
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 0.12  0.0"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 0.52 -0.5"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 0.92 -1.0"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 1.32 -1.5"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 1.72 -2.0"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 2.12 -2.5"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 2.52 -3.0"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 2.92 -3.5"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 3.32 -4.0"></a-box>
+      <a-box src="#tex-marble" width="2.4" height="0.12" depth="0.8" position="0 3.72 -4.5"></a-box>
+      <!-- Risers -->
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 0.32 -0.1"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 0.72 -0.6"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 1.12 -1.1"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 1.52 -1.6"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 1.92 -2.1"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 2.32 -2.6"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 2.72 -3.1"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 3.12 -3.6"></a-box>
+      <a-box color="#e0ddd8" width="2.4" height="0.4" depth="0.06" position="0 3.52 -4.1"></a-box>
+      <!-- Railings -->
+      <a-box color="#c9a84c" width="0.05" height="0.05" depth="5.2"
+             position="-1.2 2.3 -2.3" rotation="0 0 38" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.05" height="0.05" depth="5.2"
+             position="1.2 2.3 -2.3" rotation="0 0 38" metalness="0.8"></a-box>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         FIRST FLOOR SHELL  (y=4.3, ht=4m)
+         Bedroom
+    ═══════════════════════════════════════ -->
+    <a-entity id="f1-shell" position="0 4.3 0">
+      <!-- Walls -->
+      <a-box src="#tex-concrete" width="20" height="4" depth="0.3" position="0 2 -6" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box src="#tex-concrete" width="0.3" height="4" depth="12" position="-10 2 0" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box src="#tex-concrete" width="0.3" height="4" depth="12" position="10 2 0" roughness="0.9" shadow="cast:true"></a-box>
+      <!-- Front glass -->
+      <a-box color="#88bbdd" opacity="0.2" width="20" height="4" depth="0.15"
+             position="0 2 6" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <!-- Steel frames -->
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="-8 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="-4 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="0 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="4 2 6"></a-box>
+      <a-box color="#111" width="0.12" height="4" depth="0.2" position="8 2 6"></a-box>
+      <!-- Floor slab -->
+      <a-box src="#tex-wood" width="20" height="0.12" depth="12" position="0 0.06 0" roughness="0.5"></a-box>
+      <!-- Ceiling slab F1 -->
+      <a-box src="#tex-concrete" width="20" height="0.3" depth="12" position="0 4.15 0" roughness="0.9"></a-box>
+      <!-- Balcony -->
+      <a-box src="#tex-marble" width="20" height="0.2" depth="3" position="0 0 7.5" shadow="cast:true"></a-box>
+      <a-box color="#88bbdd" opacity="0.3" width="20" height="1" depth="0.08"
+             position="0 0.6 9" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <a-box color="#111" width="20" height="0.06" depth="0.1" position="0 1.1 9"></a-box>
+      <!-- Recessed lights F1 -->
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="-6 3.9 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="0 3.9 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="6 3.9 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+    </a-entity>
+
+    <!-- Bedroom contents (F1, y=4.3) -->
+    <a-entity id="bedroom" position="-3.5 4.3 -2">
+      <!-- Accent wall -->
+      <a-box color="#1a1a2e" width="11" height="4" depth="0.1" position="0 2 -5.45" roughness="0.8"></a-box>
+      <a-box color="#c9a84c" width="11" height="0.04" depth="0.12" position="0 0.12 -5.4" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="11" height="0.04" depth="0.12" position="0 3.9 -5.4" metalness="0.8"></a-box>
+      <!-- King bed -->
+      <a-box color="#1a1a1a" width="3" height="0.3" depth="2.2" position="0 0.18 -3.5" roughness="0.4" metalness="0.3" shadow="cast:true"></a-box>
+      <a-box color="#e8e4dc" width="2.85" height="0.25" depth="2.05" position="0 0.455 -3.5" roughness="0.9"></a-box>
+      <a-box color="#1a1a2e" width="3" height="1.2" depth="0.15" position="0 0.9 -4.55" roughness="0.6"></a-box>
+      <a-box color="#2d2d4a" width="2.7" height="0.9" depth="0.1" position="0 0.85 -4.48" roughness="0.9"></a-box>
+      <a-box color="#c9a84c" width="3.05" height="0.04" depth="0.18" position="0 1.5 -4.54" metalness="0.8"></a-box>
+      <!-- Bedding -->
+      <a-box color="#f0ece4" width="2.7" height="0.18" depth="1.4" position="0 0.62 -3.1" roughness="1"></a-box>
+      <a-box color="#ffffff" width="0.9" height="0.18" depth="0.55" position="-0.7 0.64 -4.1" roughness="1"></a-box>
+      <a-box color="#ffffff" width="0.9" height="0.18" depth="0.55" position="0.7 0.64 -4.1" roughness="1"></a-box>
+      <a-box color="#c9a84c" width="0.5" height="0.15" depth="0.45" position="0 0.69 -3.85" roughness="0.8"></a-box>
+      <!-- Bedside tables -->
+      <a-box color="#1a1a1a" width="0.65" height="0.55" depth="0.55" position="-1.9 0.305 -3.8" roughness="0.3" metalness="0.4"></a-box>
+      <a-box src="#tex-marble" width="0.68" height="0.04" depth="0.58" position="-1.9 0.6 -3.8" roughness="0.1"></a-box>
+      <a-cylinder color="#c9a84c" radius="0.08" height="0.04" position="-1.9 0.64 -3.8" metalness="0.7"></a-cylinder>
+      <a-cylinder color="#888" radius="0.015" height="0.35" position="-1.9 0.835 -3.8" metalness="0.6"></a-cylinder>
+      <a-cone color="#f5f0e8" radius-bottom="0.16" radius-top="0.06" height="0.25"
+              position="-1.9 1.07 -3.8" emissive="#f5f0e8" emissive-intensity="0.3"></a-cone>
+      <a-light type="point" color="#ffe0a0" intensity="0.5" position="-1.9 5.3 -3.8" distance="4"></a-light>
+      <a-box color="#1a1a1a" width="0.65" height="0.55" depth="0.55" position="1.9 0.305 -3.8" roughness="0.3" metalness="0.4"></a-box>
+      <a-box src="#tex-marble" width="0.68" height="0.04" depth="0.58" position="1.9 0.6 -3.8" roughness="0.1"></a-box>
+      <a-cylinder color="#c9a84c" radius="0.08" height="0.04" position="1.9 0.64 -3.8" metalness="0.7"></a-cylinder>
+      <a-cylinder color="#888" radius="0.015" height="0.35" position="1.9 0.835 -3.8" metalness="0.6"></a-cylinder>
+      <a-cone color="#f5f0e8" radius-bottom="0.16" radius-top="0.06" height="0.25"
+              position="1.9 1.07 -3.8" emissive="#f5f0e8" emissive-intensity="0.3"></a-cone>
+      <a-light type="point" color="#ffe0a0" intensity="0.5" position="1.9 5.3 -3.8" distance="4"></a-light>
+      <!-- Wardrobe -->
+      <a-box color="#1a1a1a" width="3" height="2.6" depth="0.65" position="4.5 1.35 -4.5" roughness="0.3" metalness="0.4" shadow="cast:true"></a-box>
+      <a-box color="#222" width="1.42" height="2.55" depth="0.04" position="4.05 1.35 -4.17"></a-box>
+      <a-box color="#222" width="1.42" height="2.55" depth="0.04" position="4.95 1.35 -4.17"></a-box>
+      <a-box color="#c9a84c" width="0.04" height="0.4" depth="0.04" position="4.22 1.35 -4.14" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.04" height="0.4" depth="0.04" position="4.78 1.35 -4.14" metalness="0.8"></a-box>
+      <!-- Dresser + mirror -->
+      <a-box color="#1a1a1a" width="1.5" height="0.85" depth="0.5" position="-4.5 0.425 -4" roughness="0.3" metalness="0.4"></a-box>
+      <a-box src="#tex-marble" width="1.55" height="0.05" depth="0.52" position="-4.5 0.875 -4" roughness="0.1"></a-box>
+      <a-box color="#111" width="1.2" height="1.4" depth="0.06" position="-4.5 1.85 -4.25"></a-box>
+      <a-box color="#88bbdd" opacity="0.35" width="1.1" height="1.3" depth="0.04"
+             position="-4.5 1.85 -4.22" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <!-- Bedroom rug -->
+      <a-plane color="#1a1a2e" width="4" height="3" rotation="-90 0 0" position="0 0.14 -2.5"></a-plane>
+      <a-plane color="#22223a" width="3.6" height="2.6" rotation="-90 0 0" position="0 0.15 -2.5"></a-plane>
+      <!-- Ceiling light F1 -->
+      <a-cylinder color="#c9a84c" radius="0.35" height="0.06" position="0 3.92 -2" metalness="0.7" emissive="#c9a84c" emissive-intensity="0.2"></a-cylinder>
+      <a-cylinder color="#fff5c0" radius="0.28" height="0.04" position="0 3.88 -2" emissive="#fff5c0" emissive-intensity="0.8"></a-cylinder>
+      <a-light type="point" color="#fff0d0" intensity="1.5" position="-3.5 7.9 -4" distance="15"></a-light>
+      <!-- F1 staircase up to F2 -->
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 0.12  1.0"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 0.52  0.5"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 0.92  0.0"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 1.32 -0.5"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 1.72 -1.0"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 2.12 -1.5"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 2.52 -2.0"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 2.92 -2.5"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 3.32 -3.0"></a-box>
+      <a-box src="#tex-marble" width="2" height="0.12" depth="0.7" position="5 3.72 -3.5"></a-box>
+      <a-box color="#c9a84c" width="0.05" height="0.05" depth="5" position="4.05 2.2 -1.3" rotation="0 0 38" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.05" height="0.05" depth="5" position="5.95 2.2 -1.3" rotation="0 0 38" metalness="0.8"></a-box>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         SECOND FLOOR SHELL (y=8.6, ht=3.5m)
+         Master Suite
+    ═══════════════════════════════════════ -->
+    <a-entity id="f2-shell" position="0 8.6 0">
+      <!-- Walls -->
+      <a-box src="#tex-concrete" width="20" height="3.5" depth="0.3" position="0 1.75 -6" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box src="#tex-concrete" width="0.3" height="3.5" depth="12" position="-10 1.75 0" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box src="#tex-concrete" width="0.3" height="3.5" depth="12" position="10 1.75 0" roughness="0.9" shadow="cast:true"></a-box>
+      <!-- Front glass wall -->
+      <a-box color="#88bbdd" opacity="0.18" width="20" height="3.5" depth="0.15"
+             position="0 1.75 6" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <a-box color="#111" width="0.12" height="3.5" depth="0.2" position="-8 1.75 6"></a-box>
+      <a-box color="#111" width="0.12" height="3.5" depth="0.2" position="-4 1.75 6"></a-box>
+      <a-box color="#111" width="0.12" height="3.5" depth="0.2" position="0 1.75 6"></a-box>
+      <a-box color="#111" width="0.12" height="3.5" depth="0.2" position="4 1.75 6"></a-box>
+      <a-box color="#111" width="0.12" height="3.5" depth="0.2" position="8 1.75 6"></a-box>
+      <!-- Floor -->
+      <a-box src="#tex-wood" width="20" height="0.12" depth="12" position="0 0.06 0" roughness="0.4"></a-box>
+      <!-- Ceiling + overhang -->
+      <a-box src="#tex-roof" width="22" height="0.4" depth="14" position="0 3.7 0" roughness="0.9"></a-box>
+      <a-box src="#tex-concrete" width="22" height="0.3" depth="4" position="0 3.55 8" roughness="0.9"></a-box>
+      <!-- Terrace -->
+      <a-box src="#tex-marble" width="20" height="0.2" depth="3" position="0 0 7.5" shadow="cast:true"></a-box>
+      <a-box color="#88bbdd" opacity="0.3" width="20" height="1" depth="0.08"
+             position="0 0.6 9" transparent="true" metalness="0.9" roughness="0.05"></a-box>
+      <a-box color="#111" width="20" height="0.06" depth="0.1" position="0 1.1 9"></a-box>
+      <!-- Recessed lights F2 -->
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="-5 3.3 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="0 3.3 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+      <a-cylinder color="#fff5e0" radius="0.15" height="0.05" position="5 3.3 -2"
+                  emissive="#fff5e0" emissive-intensity="1"></a-cylinder>
+    </a-entity>
+
+    <!-- Master Suite contents (F2, y=8.6) -->
+    <a-entity id="master-suite" position="0 8.6 0">
+      <!-- Accent wall — deep charcoal with gold -->
+      <a-box color="#0f0f1a" width="20" height="3.5" depth="0.1" position="0 1.75 -5.9" roughness="0.8"></a-box>
+      <a-box color="#c9a84c" width="20" height="0.06" depth="0.15" position="0 0.15 -5.88" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="20" height="0.06" depth="0.15" position="0 3.35 -5.88" metalness="0.8"></a-box>
+      <!-- Master king bed (larger, luxurious) -->
+      <a-box color="#0f0f1a" width="3.5" height="0.35" depth="2.6" position="-2 0.2 -4" roughness="0.3" metalness="0.4" shadow="cast:true"></a-box>
+      <a-box color="#f0ece4" width="3.35" height="0.28" depth="2.45" position="-2 0.505 -4" roughness="0.9"></a-box>
+      <!-- Padded headboard -->
+      <a-box color="#1a1228" width="3.5" height="1.5" depth="0.18" position="-2 1.1 -5.2" roughness="0.6"></a-box>
+      <a-box color="#231832" width="3.1" height="1.15" depth="0.12" position="-2 1.05 -5.12" roughness="0.9"></a-box>
+      <a-box color="#c9a84c" width="3.55" height="0.05" depth="0.2" position="-2 1.87 -5.19" metalness="0.8"></a-box>
+      <!-- Bedding -->
+      <a-box color="#e8e4dc" width="3.2" height="0.2" depth="1.6" position="-2 0.7 -3.6" roughness="1"></a-box>
+      <a-box color="#fff" width="1.1" height="0.2" depth="0.6" position="-2.8 0.72 -4.8" roughness="1"></a-box>
+      <a-box color="#fff" width="1.1" height="0.2" depth="0.6" position="-1.2 0.72 -4.8" roughness="1"></a-box>
+      <a-box color="#c9a84c" width="0.65" height="0.18" depth="0.55" position="-2 0.77 -4.5" roughness="0.8"></a-box>
+      <!-- En-suite partition wall (partial) -->
+      <a-box src="#tex-marble" width="0.15" height="3.5" depth="5" position="5 1.75 -3" roughness="0.3" metalness="0.1" shadow="cast:true"></a-box>
+      <!-- En-suite floor (marble) -->
+      <a-plane src="#tex-marble" width="9" height="5" rotation="-90 0 0"
+               position="7.5 0.14 -3.5" repeat="3 2" roughness="0.2"></a-plane>
+      <!-- Bathtub -->
+      <a-box color="#e8e4e0" width="1.8" height="0.55" depth="0.9" position="8 0.34 -4.5" roughness="0.3" shadow="cast:true"></a-box>
+      <a-box color="#d4d0cc" width="1.6" height="0.35" depth="0.7" position="8 0.52 -4.5" roughness="0.2"></a-box>
+      <a-box color="#c9a84c" radius="0.04" width="0.04" height="0.3" depth="0.04" position="8 0.78 -4.12" metalness="0.8"></a-box>
+      <!-- Vanity unit -->
+      <a-box color="#1a1a1a" width="1.6" height="0.9" depth="0.5" position="7 0.475 -1.5" roughness="0.2" metalness="0.4" shadow="cast:true"></a-box>
+      <a-box src="#tex-marble" width="1.65" height="0.06" depth="0.52" position="7 0.96 -1.5" roughness="0.1"></a-box>
+      <a-box color="#111" width="1.4" height="1.5" depth="0.06" position="7 1.95 -1.75"></a-box>
+      <a-box color="#88bbdd" opacity="0.35" width="1.28" height="1.38" depth="0.04"
+             position="7 1.95 -1.72" transparent="true" metalness="0.9"></a-box>
+      <!-- Walk-in wardrobe (left wall) -->
+      <a-box color="#1a1a1a" width="0.65" height="3" depth="5" position="-9.67 1.5 -3" roughness="0.2" metalness="0.5" shadow="cast:true"></a-box>
+      <a-box color="#222" width="0.04" height="2.95" depth="2.42" position="-9.34 1.5 -1.75"></a-box>
+      <a-box color="#222" width="0.04" height="2.95" depth="2.42" position="-9.34 1.5 -4.25"></a-box>
+      <a-box color="#c9a84c" width="0.04" height="0.4" depth="0.04" position="-9.32 1.5 -2.6" metalness="0.8"></a-box>
+      <a-box color="#c9a84c" width="0.04" height="0.4" depth="0.04" position="-9.32 1.5 -3.4" metalness="0.8"></a-box>
+      <!-- Lounge chair + side table -->
+      <a-box color="#2a2030" width="0.9" height="0.45" depth="0.9" position="2 0.255 2" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box color="#221828" width="0.9" height="0.55" depth="0.12" position="2 0.575 2.42" roughness="0.9"></a-box>
+      <a-cylinder color="#5c3d1e" radius="0.28" height="0.5" position="3.2 0.26 2" roughness="0.7" shadow="cast:true"></a-cylinder>
+      <a-cylinder color="#4a2e10" radius="0.3" height="0.04" position="3.2 0.53 2"></a-cylinder>
+      <a-cylinder color="#c9a84c" radius="0.04" height="0.14" position="3.2 0.58 2" metalness="0.6"></a-cylinder>
+      <!-- Master ceiling fixture -->
+      <a-cylinder color="#c9a84c" radius="0.5" height="0.06" position="-2 3.3 -2" metalness="0.7" emissive="#c9a84c" emissive-intensity="0.25"></a-cylinder>
+      <a-cylinder color="#fff5c0" radius="0.4" height="0.04" position="-2 3.25 -2" emissive="#fff5c0" emissive-intensity="0.9"></a-cylinder>
+      <a-light type="point" color="#fff0d0" intensity="2.0" position="-2 12.8 -4" distance="18"></a-light>
+      <!-- En-suite light -->
+      <a-light type="point" color="#e8f4ff" intensity="1.5" position="7.5 11.5 -3" distance="10"></a-light>
+      <!-- Wall art F2 -->
+      <a-box color="#111" width="1.8" height="1.2" depth="0.05" position="-6 2.2 -5.85"></a-box>
+      <a-box color="#0f0f1a" width="1.6" height="1.0" depth="0.04" position="-6 2.2 -5.82"></a-box>
+      <a-box color="#c9a84c" width="0.8" height="0.03" depth="0.04" position="-6 2.25 -5.8" metalness="0.5"></a-box>
+      <a-box color="#c9a84c" width="0.03" height="0.6" depth="0.04" position="-5.7 2.2 -5.8" metalness="0.5"></a-box>
+      <!-- Bedroom plant F2 -->
+      <a-cylinder color="#2d1a0a" radius="0.18" height="0.45" position="4 0.235 2.5" roughness="1"></a-cylinder>
+      <a-sphere color="#1a4a1a" radius="0.42" position="4 0.77 2.5" roughness="1"
+        animation="property:scale; from:1 1 1; to:1.02 1.04 1.02; dur:3200; dir:alternate; loop:true; easing:easeInOutSine">
+      </a-sphere>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         GARAGE (position: x=14, z=3)
+         Open door — door panel removed, header beam only
+         Car generated by villa.js
+    ═══════════════════════════════════════ -->
+    <a-entity id="garage" position="14 0 3">
+      <!-- Walls -->
+      <a-box src="#tex-concrete" width="10" height="4.5" depth="0.3" position="0 2.25 -5" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box src="#tex-concrete" width="0.3" height="4.5" depth="10" position="-5 2.25 0" roughness="0.9" shadow="cast:true"></a-box>
+      <a-box src="#tex-concrete" width="0.3" height="4.5" depth="10" position="5 2.25 0" roughness="0.9" shadow="cast:true"></a-box>
+      <!-- Roof -->
+      <a-box src="#tex-roof" width="10.6" height="0.35" depth="10.6" position="0 4.5 0" roughness="0.9"></a-box>
+      <!-- Door header beam (door is open — no panel) -->
+      <a-box color="#1a1a1a" width="8" height="0.4" depth="0.3" position="0 4.15 5" metalness="0.5"></a-box>
+      <!-- Door side pillars -->
+      <a-box color="#1a1a1a" width="0.3" height="4.5" depth="0.3" position="-4 2.25 5" metalness="0.4"></a-box>
+      <a-box color="#1a1a1a" width="0.3" height="4.5" depth="0.3" position="4 2.25 5" metalness="0.4"></a-box>
+      <!-- Floor -->
+      <a-plane src="#tex-tiles" width="10" height="10" rotation="-90 0 0" position="0 0.02 0" repeat="3 3"></a-plane>
+      <!-- Wall stripe markings -->
+      <a-plane color="#f5c842" width="0.15" height="8" rotation="-90 0 0" position="-3.5 0.025 0" opacity="0.7" transparent="true"></a-plane>
+      <a-plane color="#f5c842" width="0.15" height="8" rotation="-90 0 0" position="3.5 0.025 0" opacity="0.7" transparent="true"></a-plane>
+      <!-- Garage wall shelving -->
+      <a-box color="#3a2a10" width="8" height="0.1" depth="0.4" position="0 1.5 -4.7" roughness="0.7"></a-box>
+      <a-box color="#3a2a10" width="8" height="0.1" depth="0.4" position="0 2.5 -4.7" roughness="0.7"></a-box>
+      <a-box color="#555" width="0.4" height="0.06" depth="0.3" position="-2.5 1.54 -4.7"></a-box>
+      <a-box color="#555" width="0.4" height="0.06" depth="0.3" position="-1.0 1.54 -4.7"></a-box>
+      <a-box color="#555" width="0.4" height="0.06" depth="0.3" position="1.5 1.54 -4.7"></a-box>
+      <!-- Garage ceiling lights (strips) -->
+      <a-box color="#fff5e0" width="6" height="0.06" depth="0.2" position="0 4.3 -1"
+             emissive="#fff5e0" emissive-intensity="0.8"></a-box>
+      <a-box color="#fff5e0" width="6" height="0.06" depth="0.2" position="0 4.3 2"
+             emissive="#fff5e0" emissive-intensity="0.8"></a-box>
+      <a-light type="point" color="#fff8f0" intensity="2.5" position="0 4 0" distance="14"></a-light>
+      <!-- Tyre stack (decorative) -->
+      <a-cylinder color="#222" radius="0.45" height="0.28" position="4.2 0.14 -3.5" roughness="1"></a-cylinder>
+      <a-cylinder color="#222" radius="0.45" height="0.28" position="4.2 0.42 -3.5" roughness="1"></a-cylinder>
+      <a-cylinder color="#222" radius="0.45" height="0.28" position="4.2 0.70 -3.5" roughness="1"></a-cylinder>
+      <a-cylinder color="#333" radius="0.2" height="0.86" position="4.2 0.43 -3.5" roughness="0.5"></a-cylinder>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         SWIMMING POOL
+    ═══════════════════════════════════════ -->
+    <a-entity id="pool-area" position="0 0 14">
+      <a-plane src="#tex-marble" width="22" height="16" rotation="-90 0 0" position="0 0.02 0" repeat="4 3"></a-plane>
+      <a-box color="#d4e8f0" width="12" height="1.2" depth="0.3" position="0 -0.3 3.5"></a-box>
+      <a-box color="#d4e8f0" width="12" height="1.2" depth="0.3" position="0 -0.3 -3.5"></a-box>
+      <a-box color="#d4e8f0" width="0.3" height="1.2" depth="7" position="6 -0.3 0"></a-box>
+      <a-box color="#d4e8f0" width="0.3" height="1.2" depth="7" position="-6 -0.3 0"></a-box>
+      <a-plane color="#1a6b8a" width="12" height="7" rotation="-90 0 0" position="0 -0.85 0"></a-plane>
+      <a-plane color="#1ab8e8" opacity="0.82" width="11.9" height="6.9" rotation="-90 0 0"
+               position="0 0.38 0" transparent="true" metalness="0.3" roughness="0.05"
+               animation__ripple="property:position; from:0 0.38 0; to:0 0.42 0; dur:1800; dir:alternate; loop:true; easing:easeInOutSine">
+      </a-plane>
+      <a-light type="point" color="#00c8ff" intensity="2" position="0 -0.5 0" distance="10"></a-light>
+      <!-- Loungers -->
+      <a-box color="#e8dcc8" width="0.6" height="0.12" depth="1.8" position="-8 0.1 1" rotation="0 0 0"></a-box>
+      <a-box color="#e8dcc8" width="0.6" height="0.12" depth="1.8" position="-8 0.1 -1.5"></a-box>
+      <a-box color="#e8dcc8" width="0.6" height="0.12" depth="1.8" position="8 0.1 1" rotation="0 0 0"></a-box>
+      <a-box color="#e8dcc8" width="0.6" height="0.12" depth="1.8" position="8 0.1 -1.5"></a-box>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         FIRE PIT
+    ═══════════════════════════════════════ -->
+    <a-entity id="fire-pit" position="0 0 24">
+      <a-box src="#tex-tiles" width="8" height="0.3" depth="8" position="0 -0.2 0"></a-box>
+      <a-cylinder color="#3a2a1a" radius="0.8" height="0.4" position="0 0.1 0"></a-cylinder>
+      <a-cone color="#ff6600" radius-bottom="0.35" radius-top="0.02" height="0.8"
+              position="0 0.55 0" opacity="0.85" transparent="true"
+              animation__flicker="property:scale; from:1 1 1; to:0.85 1.2 0.85; dur:200; dir:alternate; loop:true; easing:easeInOutSine"
+              animation__color="property:material.color; from:#ff6600; to:#ffcc00; dur:300; dir:alternate; loop:true">
+      </a-cone>
+      <a-light type="point" color="#ff6600" intensity="2" position="0 1 0" distance="8"
+        animation="property:intensity; from:1.5; to:2.5; dur:400; dir:alternate; loop:true; easing:easeInOutSine">
+      </a-light>
+      <a-box src="#tex-tiles" width="6" height="0.4" depth="1" position="0 0.1 3.2"></a-box>
+      <a-box src="#tex-tiles" width="6" height="0.4" depth="1" position="0 0.1 -3.2"></a-box>
+      <a-box color="#8a8a8a" width="5.5" height="0.15" depth="0.8" position="0 0.33 3.2"></a-box>
+      <a-box color="#8a8a8a" width="5.5" height="0.15" depth="0.8" position="0 0.33 -3.2"></a-box>
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         TREES & LANDSCAPING
+    ═══════════════════════════════════════ -->
+    <a-entity gltf-model="#model-palm" position="-14 0 6"  scale="2 2 2"     shadow="cast:true"></a-entity>
+    <a-entity gltf-model="#model-palm" position="-16 0 14" scale="1.8 1.8 1.8" shadow="cast:true"></a-entity>
+    <a-entity gltf-model="#model-palm" position="-14 0 -2" scale="2.2 2.2 2.2" shadow="cast:true"></a-entity>
+    <a-entity gltf-model="#model-tree" position="16 0 8"   scale="1.5 1.5 1.5" shadow="cast:true"></a-entity>
+    <a-entity gltf-model="#model-tree" position="18 0 18"  scale="1.3 1.3 1.3" shadow="cast:true"></a-entity>
+    <a-entity gltf-model="#model-tree" position="-20 0 20" scale="1.6 1.6 1.6" shadow="cast:true"></a-entity>
+    <a-entity gltf-model="#model-tree" position="0 0 -22"  scale="1.4 1.4 1.4" shadow="cast:true"></a-entity>
+
+    <!-- ═══════════════════════════════════════
+         PET
+    ═══════════════════════════════════════ -->
+    <a-entity gltf-model="#model-pet" position="-5 0.05 10" scale="0.5 0.5 0.5" rotation="0 45 0"
+              shadow="cast:true"
+              animation="property:rotation; from:0 0 0; to:0 360 0; dur:8000; loop:true; easing:linear">
+    </a-entity>
+
+    <!-- ═══════════════════════════════════════
+         PATH LIGHTS
+    ═══════════════════════════════════════ -->
+    <a-cylinder color="#c9a84c" radius="0.08" height="0.4" position="-8 0.2 10" emissive="#c9a84c" emissive-intensity="0.5"></a-cylinder>
+    <a-cylinder color="#c9a84c" radius="0.08" height="0.4" position="8 0.2 10"  emissive="#c9a84c" emissive-intensity="0.5"></a-cylinder>
+    <a-cylinder color="#c9a84c" radius="0.08" height="0.4" position="-8 0.2 18" emissive="#c9a84c" emissive-intensity="0.5"></a-cylinder>
+    <a-cylinder color="#c9a84c" radius="0.08" height="0.4" position="8 0.2 18"  emissive="#c9a84c" emissive-intensity="0.5"></a-cylinder>
+    <a-light type="point" color="#ffe8a0" intensity="0.5" position="-8 0.5 10" distance="4"></a-light>
+    <a-light type="point" color="#ffe8a0" intensity="0.5" position="8 0.5 10"  distance="4"></a-light>
+    <a-light type="point" color="#ffe8a0" intensity="0.5" position="-8 0.5 18" distance="4"></a-light>
+    <a-light type="point" color="#ffe8a0" intensity="0.5" position="8 0.5 18"  distance="4"></a-light>
+
+  </a-scene>
+
+  <!-- Separate JS file -->
+  <script src="js/villa.js"></script>
+
+</body>
+</html>
